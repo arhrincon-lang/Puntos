@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>🎓 Sistema de Puntos</title>
+  <style>
+    body{
+      font-family: Arial, sans-serif;
+      background:#f0f8ff;
+      margin:0;
+      padding:32px 16px;
+      text-align:center;
+    }
+    h2{ margin:0 0 8px; }
+    p{ margin:0 0 16px; color:#333; }
+    /* Campos y botón: plano y versátil */
+    .row{ margin:8px 0; }
+    input{
+      width: 300px;
+      max-width: 90vw;
+      padding: 14px;
+      border:1px solid #ccc;
+      border-radius:6px;
+      font-size:16px;
+      box-sizing:border-box;
+      text-align:center;
+    }
+    .password-container{ 
+      display:inline-block; position:relative; width:300px; max-width:90vw;
+    }
+    .password-container input{ width:100%; padding-right:42px; }
+    .password-container img{
+      position:absolute; right:10px; top:50%; transform:translateY(-50%);
+      width:26px; height:26px; cursor:pointer; opacity:.8;
+    }
+    .password-container img:hover{ opacity:1; }
+    button{
+      width:300px; max-width:90vw;
+      padding:12px; margin-top:12px;
+      border:1px solid #1f6fb2; border-radius:6px;
+      background:#0077cc; color:#fff; font-weight:bold; font-size:16px;
+      cursor:pointer;
+    }
+    button:hover{ background:#005fa3; }
+    /* Área de resultado con altura reservada para evitar saltos */
+    #resultado{
+      min-height:110px; margin:16px auto 0; max-width:520px;
+      display:flex; align-items:center; justify-content:center;
+      text-align:center; opacity:0; transition:opacity .4s ease;
+    }
+    #resultado.mostrar{ opacity:1; }
+    .ok{ color:#0c6b2b; }
+    .err{ color:#c62828; }
+    /* Mensaje pequeño bajo el botón (estado) */
+    #estado{ margin-top:8px; min-height:22px; color:#555; font-size:14px; }
+  </style>
+</head>
+<body>
+  <h2>🎓 Acceso al Sistema de Puntos</h2>
+  <p>Ingresa tu curso y credencial para recibir tu código secreto.</p>
+
+  <div class="row">
+    <input id="curso" type="text" placeholder="Curso (ej: 102)" autocomplete="off" />
+  </div>
+
+  <div class="row password-container">
+    <input id="pass" type="password" placeholder="Credenciales" autocomplete="new-password" />
+    <img id="eye" src="https://img.icons8.com/ios-filled/50/000000/visible.png" alt="Mostrar/Ocultar" />
+  </div>
+
+  <div class="row">
+    <button id="btn" onclick="validar()">Ingresar</button>
+    <div id="estado"></div>
+  </div>
+
+  <div id="resultado"></div>
+
+  <script>
+    // Toggle ojo
+    document.getElementById('eye').addEventListener('click', function(){
+      const pass = document.getElementById('pass');
+      const eye  = document.getElementById('eye');
+      const show = pass.type === 'password';
+      pass.type = show ? 'text' : 'password';
+      eye.src = show
+        ? 'https://img.icons8.com/ios-filled/50/000000/invisible.png'
+        : 'https://img.icons8.com/ios-filled/50/000000/visible.png';
+    });
+
+    // Enter para enviar
+    ['curso','pass'].forEach(id=>{
+      document.getElementById(id).addEventListener('keydown', e=>{
+        if(e.key==='Enter') validar();
+      });
+    });
+
+    function validar(){
+      const curso = document.getElementById('curso').value.trim();
+      const pass  = document.getElementById('pass').value.trim();
+      const btn   = document.getElementById('btn');
+      const res   = document.getElementById('resultado');
+      const est   = document.getElementById('estado');
+
+      if(!curso || !pass){
+        res.className='mostrar';
+        res.innerHTML = `<span class="err">⚠ Completa curso y credencial.</span>`;
+        return;
+      }
+
+      // Evitar dobles envíos
+      btn.style.display='none';
+      est.textContent='Validando...';
+
+      google.script.run
+        .withSuccessHandler(function(r){
+          est.textContent='';
+          btn.style.display=''; // por si hay error permitir reintento
+          res.className='mostrar';
+          if(r && r.exito){
+            res.innerHTML =
+              `<div class="ok">
+                 <b>Bienvenido, ${r.nombre}</b><br>
+                 Tu código secreto es: <b>${r.codigo}</b><br>
+                 <small>(También lo hemos enviado a tu correo: ${r.correo})</small>
+               </div>`;
+            // Opcional: limpiar credencial y ocultar ojo si quedó visible
+            document.getElementById('pass').value='';
+            if(document.getElementById('pass').type==='text'){ document.getElementById('eye').click(); }
+          }else{
+            res.innerHTML = `<span class="err">${(r && r.mensaje) || 'Ingreso incorrecto.'}</span>`;
+          }
+        })
+        .withFailureHandler(function(err){
+          est.textContent='';
+          btn.style.display='';
+          res.className='mostrar';
+          res.innerHTML = `<span class="err">Error de conexión, intenta de nuevo.</span>`;
+        })
+        .validarEstudiante(curso, pass);
+    }
+  </script>
+</body>
+</html>
